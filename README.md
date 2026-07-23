@@ -68,6 +68,12 @@ security. No telemetry is transmitted.
 | `Enter` | Restart after game over |
 | `Q` | Quit |
 
+## Screenshots
+
+| Live hardware-generated terrain | Kernel-panic game over |
+| :---: | :---: |
+| ![Telemetry Runner displaying live Snapdragon diagnostics and CPU-generated terrain](docs/images/live-run.jpg) | ![Telemetry Runner kernel-panic game-over screen](docs/images/kernel-panic.jpg) |
+
 ## Current platform support
 
 ### Tested
