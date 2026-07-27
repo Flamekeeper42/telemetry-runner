@@ -1,16 +1,56 @@
 """Telemetry Runner application entry point."""
 
-import time
-import tkinter as tk
+import argparse
+import json
 
-from dashboard import DiagnosticDashboard
-from game.engine import HardwareGameEngine
-from game.rendering import GameRenderer
-from telemetry.android_root import AndroidRootTelemetry
+from telemetry.select import TELEMETRY_MODES, create_telemetry_provider
 
 
-def main() -> None:
-    telemetry = AndroidRootTelemetry()
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--telemetry",
+        choices=TELEMETRY_MODES,
+        default="auto",
+        help="telemetry provider mode (default: auto)",
+    )
+    parser.add_argument(
+        "--probe",
+        action="store_true",
+        help="print selected mode and capabilities without opening the GUI",
+    )
+    return parser
+
+
+def main(argv=None) -> None:
+    args = build_parser().parse_args(argv)
+    telemetry = create_telemetry_provider(args.telemetry)
+
+    if args.probe:
+        print(
+            json.dumps(
+                {
+                    "requested_mode": args.telemetry,
+                    "selected_mode": telemetry.mode_name,
+                    "capabilities": telemetry.get_capabilities(),
+                },
+                indent=2,
+                sort_keys=True,
+            )
+        )
+        return
+
+    run_gui(telemetry)
+
+
+def run_gui(telemetry) -> None:
+    """Import and start the graphical components only when requested."""
+    import time
+    import tkinter as tk
+
+    from dashboard import DiagnosticDashboard
+    from game.engine import HardwareGameEngine
+    from game.rendering import GameRenderer
 
     root = tk.Tk()
     root.title("🎛️ Telemetry Runner: Diagnostics & Hardware Game")

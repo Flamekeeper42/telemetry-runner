@@ -10,7 +10,7 @@ class DiagnosticDashboard:
 
         self.title_label = tk.Label(
             parent,
-            text="🎛️ SYSTEM DIAGNOSTICS",
+            text=f"🎛️ SYSTEM DIAGNOSTICS · {self.telemetry.mode_name}",
             font=("Arial", 16, "bold"),
             bg="#121212",
             fg="#00FF00",
@@ -99,50 +99,91 @@ class DiagnosticDashboard:
 
     def update_diagnostics(self) -> None:
         battery = self.telemetry.get_battery_info()
-        self.battery_label.config(
-            text=(
-                f"🔋 Temp: {battery['temp']}°C"
-                f"  |  Draw: {battery['current']} mA"
+        if battery.get("available", True):
+            percentage = battery.get("percentage")
+            percentage_text = (
+                f"{percentage}%  |  " if percentage is not None else ""
             )
-        )
-        self.bat_status_label.config(
-            text=(
-                f"Health: {battery['health']}"
-                f"  |  State: {battery['status']}"
+            temperature = self._measurement(battery.get("temp"), "°C")
+            current = self._measurement(battery.get("current"), " mA")
+            self.battery_label.config(
+                text=(
+                    f"🔋 {percentage_text}Temp: {temperature}"
+                    f"  |  Draw: {current}"
+                )
             )
-        )
+            self.bat_status_label.config(
+                text=(
+                    f"Health: {battery['health']}"
+                    f"  |  State: {battery['status']}"
+                )
+            )
+        else:
+            self.battery_label.config(text="🔋 Battery: Unavailable")
+            self.bat_status_label.config(
+                text="No battery source is available in the selected mode"
+            )
 
         cpu = self.telemetry.get_cpu_info()
-        self.cpu_label.config(text=f"⚡ CPU 0 Freq: {cpu['speed']} MHz")
-        self.cpu_cluster_label.config(
-            text=(
-                f"Little (cpu0): {cpu['little']} MHz"
-                f"  |  Big (cpu4+): {cpu['big']} MHz"
+        if cpu.get("speed") is not None:
+            self.cpu_label.config(
+                text=f"⚡ CPU 0 Freq: {cpu['speed']} MHz"
             )
-        )
+            self.cpu_cluster_label.config(
+                text=(
+                    f"Little (cpu0): {cpu['little']} MHz"
+                    f"  |  Big (cpu4+): {cpu['big']} MHz"
+                )
+            )
+        elif cpu.get("load") is not None:
+            self.cpu_label.config(
+                text=f"⚡ System load (1m): {cpu['load']}"
+            )
+            self.cpu_cluster_label.config(
+                text="CPU frequency: Unavailable without compatible access"
+            )
+        else:
+            self.cpu_label.config(text="⚡ CPU telemetry: Unavailable")
+            self.cpu_cluster_label.config(text="")
 
         gpu = self.telemetry.get_gpu_info()
-        self.gpu_model_label.config(text=f"🎮 GPU: {gpu['model']}")
-        self.gpu_stats_label.config(
-            text=(
-                f"⚡ {gpu['clock']} MHz"
-                f" | 📊 {gpu['load']}% Load"
-                f" | 🌡️ {gpu['temp']}°C"
+        if gpu.get("available", True):
+            self.gpu_model_label.config(text=f"🎮 GPU: {gpu['model']}")
+            clock = self._measurement(gpu.get("clock"), " MHz")
+            load = self._measurement(gpu.get("load"), "%")
+            temperature = self._measurement(gpu.get("temp"), "°C")
+            self.gpu_stats_label.config(
+                text=(
+                    f"⚡ {clock}"
+                    f" | 📊 {load} Load"
+                    f" | 🌡️ {temperature}"
+                )
             )
-        )
+        else:
+            self.gpu_model_label.config(text="🎮 GPU: Unavailable")
+            self.gpu_stats_label.config(
+                text="Compatible rooted Qualcomm interface not detected"
+            )
 
         ram = self.telemetry.get_ram_info()
-        self.ram_label.config(
-            text=(
-                f"🧠 RAM: {ram['used_mb']}MB / {ram['total_mb']}MB"
-                f" ({ram['percent']}% used)"
+        if ram.get("available", True):
+            self.ram_label.config(
+                text=(
+                    f"🧠 RAM: {ram['used_mb']}MB / {ram['total_mb']}MB"
+                    f" ({ram['percent']}% used)"
+                )
             )
-        )
+        else:
+            self.ram_label.config(text="🧠 RAM: Unavailable")
 
         thermal = self.telemetry.get_thermal_info()
-        self.thermal_label.config(
-            text=f"🌡️ Board Temp: {thermal['temp']}°C"
-        )
+        if thermal.get("temp") is not None:
+            source = thermal.get("source", "board").title()
+            self.thermal_label.config(
+                text=f"🌡️ {source} Temp: {thermal['temp']}°C"
+            )
+        else:
+            self.thermal_label.config(text="🌡️ Thermal: Unavailable")
 
         network = self.telemetry.get_network_info()
         if network["available"]:
@@ -156,3 +197,7 @@ class DiagnosticDashboard:
             self.net_label.config(text="📡 Network: Interface not found")
 
         self.parent.after(1000, self.update_diagnostics)
+
+    @staticmethod
+    def _measurement(value, suffix):
+        return "N/A" if value is None else f"{value}{suffix}"

@@ -18,7 +18,7 @@ class HardwareGameEngine:
 
     def reset_game(self) -> None:
         self.obstacles = []
-        self.freq_window = deque(maxlen=8)
+        self.signal_window = deque(maxlen=8)
         self.obstacle_gap, self.obs_shape = 12, "^"
         self.distance_since_obstacle = 0
         self.player_y = 0
@@ -26,7 +26,8 @@ class HardwareGameEngine:
         self.score = 0
         self.is_game_over = False
 
-        self.current_frequency = self.telemetry.get_cpu_frequency()
+        self.current_signal = self.telemetry.get_terrain_signal()
+        self.signal_window.append(self.current_signal.value)
         self.last_sample = time.monotonic()
         self.next_frame = time.monotonic()
 
@@ -40,10 +41,10 @@ class HardwareGameEngine:
 
         now = time.monotonic()
         if now - self.last_sample >= SAMPLE_INTERVAL:
-            self.current_frequency = self.telemetry.get_cpu_frequency()
-            self.freq_window.append(self.current_frequency)
+            self.current_signal = self.telemetry.get_terrain_signal()
+            self.signal_window.append(self.current_signal.value)
             self.obstacle_gap, self.obs_shape = get_terrain_pulse(
-                self.freq_window
+                self.signal_window
             )
             self.last_sample = now
 

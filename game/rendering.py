@@ -66,7 +66,7 @@ class GameRenderer:
             + "".join(ground)
         )
         hud_text = (
-            f"CLK: {engine.current_frequency / 1000:.1f}MHz"
+            f"{engine.current_signal.label}: {engine.current_signal.display}"
             f" | SCR: {engine.score}"
             f" | GAP: {engine.obstacle_gap}"
             " | [SPACE] Jump"
@@ -98,7 +98,7 @@ class GameRenderer:
             " ╚██████╔╝██║  ██║██║  ██║███████║██║  ██║\n"
             "  ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝\n\n"
             "CRITICAL SYSTEM KERNEL PANIC\n"
-            f"Crash at: {engine.current_frequency / 1000:.1f} MHz\n"
+            f"Final signal: {engine.current_signal.display}\n"
             f"Bypassed {engine.score} system walls.\n\n"
             "Press [ENTER] to reboot system..."
         )

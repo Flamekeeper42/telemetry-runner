@@ -2,9 +2,11 @@
 
 **A live hardware diagnostic dashboard fused with a telemetry-generated ASCII runner game.**
 
-Telemetry Runner reads Linux/Android kernel statistics including CPU, GPU, RAM,
-battery, thermal, and network measurements. The game samples recent CPU-frequency
-patterns and converts them into the spacing and appearance of obstacles.
+Telemetry Runner reads locally available device and runtime signals and converts
+their recent pattern into the spacing and appearance of obstacles. On the
+original rooted Snapdragon device, terrain is driven by CPU frequency. A basic
+mode now provides a reduced, non-root path using capability-probed memory,
+system-load, runtime, network, and optional Termux:API battery information.
 
 The terrain is deterministic but difficult to predict during play: identical
 telemetry windows produce identical terrain, while changes in the device's
@@ -12,15 +14,16 @@ physical workload can alter the road ahead.
 
 **Your hardware helps build the level you play.**
 
-> **Project status:** Experimental `v0.1` prototype, currently tested on a
-> rooted Snapdragon Android phone using Termux:X11.
+> **Project status:** Experimental alpha. Rooted Snapdragon operation has been
+> tested using Termux:X11. The new non-root basic mode is implemented and
+> covered by headless tests but still requires validation on physical Termux
+> devices.
 
 ## Features
 
 ### Live diagnostic dashboard
 
-The dashboard reads available measurements from native `/sys/` and `/proc/`
-interfaces:
+The dashboard displays only measurements exposed by the selected provider:
 
 - **Battery:** temperature, current, health, and charging state
 - **CPU:** core frequency and Little/Big cluster speeds
@@ -29,26 +32,30 @@ interfaces:
 - **Thermals:** reported kernel thermal-zone temperature
 - **Network:** Wi-Fi or mobile-data transfer rates
 
-Unavailable measurements safely fall back to neutral display values.
+Unavailable measurements are labelled `Unavailable`; they are not replaced
+with invented neutral values.
 
 ### Telemetry-generated game engine
 
-- **Hardware-generated terrain:** recent CPU-frequency samples determine obstacle
-  gaps and shapes.
+- **Rooted terrain:** recent CPU-frequency samples determine obstacle gaps and
+  shapes on compatible rooted devices.
+- **Basic terrain:** available non-root signals and local process-runtime timing
+  produce a reduced terrain signal when protected hardware interfaces cannot be
+  read.
 - **Deterministic transformation:** BLAKE2b converts each rolling telemetry window
   into stable terrain decisions.
 - **Flicker-free interface:** the game is rendered using a Tkinter canvas.
 - **Multi-step jumping:** a short ascending and descending jump arc controls
   obstacle avoidance.
-- **Kernel-panic game over:** a custom ASCII crash screen displays the final score
-  and current CPU frequency.
-- **Live telemetry HUD:** shows the sampled clock frequency, score, and current
-  obstacle gap.
+- **Kernel-panic game over:** a custom ASCII crash screen displays the final
+  score and final terrain signal.
+- **Live telemetry HUD:** shows the current terrain signal, score, and obstacle
+  gap.
 
 ## How terrain generation works
 
 ```text
-Recent CPU-frequency samples
+Recent provider signal samples
             ↓
 Rolling eight-sample window
             ↓
@@ -58,7 +65,25 @@ Obstacle spacing and appearance
 ```
 
 BLAKE2b is used as a deterministic mixing function, not for encryption or
-security. No telemetry is transmitted.
+security. Each provider reports the source of its terrain signal. No telemetry
+is transmitted.
+
+## Telemetry modes
+
+The modular entry point accepts three modes:
+
+| Mode | Behaviour |
+|---|---|
+| `auto` | Uses rooted CPU-frequency telemetry when readable; otherwise selects basic mode |
+| `root` | Forces the original rooted Android/Snapdragon provider |
+| `basic` | Uses only conservative non-root and optional Termux:API sources |
+
+Inspect selection and capabilities without opening Tkinter:
+
+```bash
+python app.py --probe
+python app.py --telemetry basic --probe
+```
 
 ## Controls
 
@@ -87,12 +112,35 @@ security. No telemetry is transmitted.
 
 ### Experimental
 
-The CPU-frequency terrain generator may work on other Linux systems exposing
-compatible `/sys/devices/system/cpu/` paths. GPU, battery, thermal, and network
-interfaces vary between devices and are not yet provided through a portable
-abstraction layer.
+Basic mode is designed to run without root. It probes `/proc` rather than
+assuming that Android exposes it, uses Python process-runtime timing as its
+minimum fallback signal, and can optionally read battery information through
+Termux:API. Missing measurements remain unavailable.
 
-Cross-platform telemetry providers are planned.
+Windows currently enters basic mode but has not yet received a dedicated
+Windows telemetry provider.
+
+## Running without root
+
+Start Termux:X11, then run the modular entry point without `su`:
+
+```bash
+DISPLAY=:0 python app.py --telemetry basic
+```
+
+For optional battery information, install the
+[Termux:API companion app](https://github.com/termux/termux-api) from the same
+distribution source as Termux, then install its command package:
+
+```bash
+pkg install termux-api
+```
+
+Termux and its companion app must come from the same source so their signatures
+match. Basic mode still runs when Termux:API is absent or unavailable.
+
+The exact Python executable, display value, storage path, and Termux:X11 setup
+can vary by device.
 
 ## Running on rooted Android
 
@@ -105,7 +153,7 @@ termux-x11 :0
 Then, from another Termux session, run:
 
 ```bash
-su -c "DISPLAY=:0 /data/data/com.termux/files/usr/bin/python /storage/emulated/0/Telemetry_Runner/telemetry_runner.py"
+su -c "DISPLAY=:0 /data/data/com.termux/files/usr/bin/python /storage/emulated/0/Telemetry_Runner/app.py --telemetry root"
 ```
 
 The exact Python executable, display value, storage path, and root command may
@@ -118,6 +166,9 @@ To run only the diagnostic dashboard:
 su -c "DISPLAY=:0 /data/data/com.termux/files/usr/bin/python /storage/emulated/0/Telemetry_Runner/pure_diagnostic_dashboard.py"
 ```
 
+The original `telemetry_runner.py` remains available as the legacy monolithic
+entry point while the modular runtime is validated.
+
 ## Privacy
 
 Telemetry Runner reads measurements locally from the host device.
@@ -126,6 +177,8 @@ Telemetry Runner reads measurements locally from the host device.
 - No network service or cloud connection is required.
 - The current version does not persist telemetry after the program exits.
 - Network statistics are used only to display transfer rates.
+- Basic mode invokes `termux-battery-status` only when that optional command is
+  installed; calls are bounded and cached.
 
 ## Roadmap
 
@@ -133,9 +186,9 @@ Telemetry Runner reads measurements locally from the host device.
 - Replay saved terrain before returning to live generation
 - Three-lane mode driven by multiple telemetry channels
 - Deterministic route-fairness checks
-- Pluggable Android, Linux, and Windows telemetry providers
+- Dedicated Linux and Windows telemetry providers
 - Replay and synthetic providers for testing
-- Modular separation of telemetry, terrain, game state, persistence, and UI
+- Physical-device validation across rooted and non-root Termux configurations
 
 ## The Mobile Forge
 
@@ -157,6 +210,8 @@ assisted at different stages by:
 - **ChatGPT mobile** — GPT-5.6 Sol, medium reasoning
 - **Google Gemini Flash**
 - **Qwen 3.7 Plus** — accessed through the DeepSeek platform
+- **OpenAI Codex** — modular runtime integration, non-root provider design,
+  regression tests, and documentation
 
 AI-generated suggestions were reviewed, tested, selected, modified, and
 integrated by the project author.
