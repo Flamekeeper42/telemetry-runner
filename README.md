@@ -97,9 +97,22 @@ python app.py --telemetry basic --probe
 
 ## Screenshots
 
+### Original Snapdragon prototype
+
 | Live hardware-generated terrain | Kernel-panic game over |
 | :---: | :---: |
 | ![Telemetry Runner displaying live Snapdragon diagnostics and CPU-generated terrain](docs/images/live-run.jpg) | ![Telemetry Runner kernel-panic game-over screen](docs/images/kernel-panic.jpg) |
+
+### Non-root provider comparison
+
+| Basic mode | Automatically discovered Android sysfs mode |
+| :---: | :---: |
+| ![Non-root basic mode using Termux API battery data, RAM telemetry, and a runtime terrain signal](docs/images/non-root-android-basic.jpg) | ![Non-root Android sysfs mode using live CPU, GPU, RAM, and thermal telemetry](docs/images/non-root-android-sysfs.jpg) |
+
+Basic mode uses Termux:API battery information, accessible RAM measurements,
+and a capability-probed runtime terrain signal. On the tested phone, auto mode
+discovered readable Android sysfs interfaces without `su` and drove terrain
+from live CPU-frequency samples.
 
 ## Current platform support
 
