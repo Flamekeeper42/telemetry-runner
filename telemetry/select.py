@@ -1,10 +1,10 @@
 """Telemetry provider selection."""
 
-from .android_root import AndroidRootTelemetry
+from .android_sysfs import AndroidSysfsTelemetry
 from .basic import BasicTelemetry
 from .base import TelemetryProvider
 
-TELEMETRY_MODES = ("auto", "root", "basic")
+TELEMETRY_MODES = ("auto", "sysfs", "basic", "root")
 
 
 def create_telemetry_provider(mode: str = "auto") -> TelemetryProvider:
@@ -16,11 +16,11 @@ def create_telemetry_provider(mode: str = "auto") -> TelemetryProvider:
             f"Unknown telemetry mode {mode!r}; choose one of: {choices}"
         )
 
-    if normalized_mode == "root":
-        return AndroidRootTelemetry()
+    if normalized_mode in {"sysfs", "root"}:
+        return AndroidSysfsTelemetry()
     if normalized_mode == "basic":
         return BasicTelemetry()
 
-    if AndroidRootTelemetry.is_supported():
-        return AndroidRootTelemetry()
+    if AndroidSysfsTelemetry.is_supported():
+        return AndroidSysfsTelemetry()
     return BasicTelemetry()

@@ -4,9 +4,10 @@
 
 Telemetry Runner reads locally available device and runtime signals and converts
 their recent pattern into the spacing and appearance of obstacles. On the
-original rooted Snapdragon device, terrain is driven by CPU frequency. A basic
-mode now provides a reduced, non-root path using capability-probed memory,
-system-load, runtime, network, and optional Termux:API battery information.
+original Snapdragon device, terrain is driven by readable CPU-frequency sysfs
+data. A basic mode provides a reduced non-root path using capability-probed
+memory, system-load, runtime, network, and optional Termux:API battery
+information.
 
 The terrain is deterministic but difficult to predict during play: identical
 telemetry windows produce identical terrain, while changes in the device's
@@ -14,10 +15,10 @@ physical workload can alter the road ahead.
 
 **Your hardware helps build the level you play.**
 
-> **Project status:** Experimental alpha. Rooted Snapdragon operation has been
-> tested using Termux:X11. The new non-root basic mode is implemented and
-> covered by headless tests but still requires validation on physical Termux
-> devices.
+> **Project status:** Experimental alpha. Snapdragon sysfs operation has been
+> tested using Termux:X11. Non-root basic mode has passed its headless suite and
+> a physical Termux play test. Device interfaces vary, so further device
+> coverage is still needed.
 
 ## Features
 
@@ -37,8 +38,8 @@ with invented neutral values.
 
 ### Telemetry-generated game engine
 
-- **Rooted terrain:** recent CPU-frequency samples determine obstacle gaps and
-  shapes on compatible rooted devices.
+- **Sysfs terrain:** recent CPU-frequency samples determine obstacle gaps and
+  shapes whenever compatible Android sysfs nodes are readable.
 - **Basic terrain:** available non-root signals and local process-runtime timing
   produce a reduced terrain signal when protected hardware interfaces cannot be
   read.
@@ -74,9 +75,10 @@ The modular entry point accepts three modes:
 
 | Mode | Behaviour |
 |---|---|
-| `auto` | Uses rooted CPU-frequency telemetry when readable; otherwise selects basic mode |
-| `root` | Forces the original rooted Android/Snapdragon provider |
+| `auto` | Uses CPU-frequency sysfs telemetry when readable; otherwise selects basic mode |
+| `sysfs` | Forces the detailed Android/Snapdragon sysfs provider |
 | `basic` | Uses only conservative non-root and optional Termux:API sources |
+| `root` | Compatibility alias for `sysfs` |
 
 Inspect selection and capabilities without opening Tkinter:
 
@@ -104,6 +106,7 @@ python app.py --telemetry basic --probe
 ### Tested
 
 - Rooted Snapdragon Android phone
+- Non-root basic mode on a physical Snapdragon/Termux device
 - Termux
 - Termux:X11
 - Python 3
@@ -112,10 +115,14 @@ python app.py --telemetry basic --probe
 
 ### Experimental
 
-Basic mode is designed to run without root. It probes `/proc` rather than
-assuming that Android exposes it, uses Python process-runtime timing as its
-minimum fallback signal, and can optionally read battery information through
-Termux:API. Missing measurements remain unavailable.
+Basic mode runs without root. It probes `/proc` rather than assuming that
+Android exposes it, uses Python process-runtime timing as its minimum fallback
+signal, and can optionally read battery information through Termux:API. Missing
+measurements remain unavailable.
+
+Auto mode is capability-based rather than privilege-based. Some non-root
+devices expose CPU, GPU, or thermal sysfs measurements; those devices can use
+the detailed provider without claiming that the process itself has root access.
 
 Windows currently enters basic mode but has not yet received a dedicated
 Windows telemetry provider.
@@ -142,7 +149,7 @@ match. Basic mode still runs when Termux:API is absent or unavailable.
 The exact Python executable, display value, storage path, and Termux:X11 setup
 can vary by device.
 
-## Running on rooted Android
+## Running detailed sysfs mode with root
 
 Start the Termux:X11 server:
 
@@ -153,7 +160,7 @@ termux-x11 :0
 Then, from another Termux session, run:
 
 ```bash
-su -c "DISPLAY=:0 /data/data/com.termux/files/usr/bin/python /storage/emulated/0/Telemetry_Runner/app.py --telemetry root"
+su -c "DISPLAY=:0 /data/data/com.termux/files/usr/bin/python /storage/emulated/0/Telemetry_Runner/app.py --telemetry sysfs"
 ```
 
 The exact Python executable, display value, storage path, and root command may

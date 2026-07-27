@@ -162,7 +162,7 @@ class DiagnosticDashboard:
         else:
             self.gpu_model_label.config(text="🎮 GPU: Unavailable")
             self.gpu_stats_label.config(
-                text="Compatible rooted Qualcomm interface not detected"
+                text="Compatible Qualcomm sysfs interface not detected"
             )
 
         ram = self.telemetry.get_ram_info()

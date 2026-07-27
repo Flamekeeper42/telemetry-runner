@@ -3,7 +3,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from telemetry.android_root import AndroidRootTelemetry
+from telemetry.android_sysfs import AndroidSysfsTelemetry
 from telemetry.basic import BasicTelemetry
 from telemetry.select import create_telemetry_provider
 
@@ -91,25 +91,29 @@ class BasicTelemetryTests(unittest.TestCase):
 
 
 class ProviderSelectionTests(unittest.TestCase):
-    @patch.object(AndroidRootTelemetry, "is_supported", return_value=False)
+    @patch.object(AndroidSysfsTelemetry, "is_supported", return_value=False)
     def test_auto_falls_back_to_basic(self, _supported):
         provider = create_telemetry_provider("auto")
         self.assertIsInstance(provider, BasicTelemetry)
 
-    @patch.object(AndroidRootTelemetry, "is_supported", return_value=True)
-    def test_auto_selects_root_when_frequency_is_readable(
+    @patch.object(AndroidSysfsTelemetry, "is_supported", return_value=True)
+    def test_auto_selects_sysfs_when_frequency_is_readable(
         self,
         _supported,
     ):
         provider = create_telemetry_provider("auto")
-        self.assertIsInstance(provider, AndroidRootTelemetry)
+        self.assertIsInstance(provider, AndroidSysfsTelemetry)
 
     def test_forced_basic_never_requires_root(self):
         provider = create_telemetry_provider("basic")
         self.assertIsInstance(provider, BasicTelemetry)
 
-    def test_root_mode_does_not_fabricate_missing_frequency(self):
-        provider = AndroidRootTelemetry()
+    def test_root_alias_selects_sysfs_provider(self):
+        provider = create_telemetry_provider("root")
+        self.assertIsInstance(provider, AndroidSysfsTelemetry)
+
+    def test_sysfs_mode_does_not_fabricate_missing_frequency(self):
+        provider = AndroidSysfsTelemetry()
         with patch.object(
             provider,
             "get_cpu_frequency",

@@ -1,4 +1,4 @@
-"""Rooted Android telemetry for the original Snapdragon prototype."""
+"""Android telemetry read from device-specific sysfs interfaces."""
 
 import os
 import time
@@ -6,10 +6,10 @@ import time
 from .base import TelemetryProvider, TerrainSignal
 
 
-class AndroidRootTelemetry(TelemetryProvider):
-    """Read the sysfs paths used by the rooted Snapdragon prototype."""
+class AndroidSysfsTelemetry(TelemetryProvider):
+    """Read the sysfs paths used by the original Snapdragon prototype."""
 
-    mode_name = "ROOTED ANDROID"
+    mode_name = "ANDROID SYSFS"
 
     def __init__(self):
         self.previous_rx = None
@@ -98,7 +98,7 @@ class AndroidRootTelemetry(TelemetryProvider):
         frequency = self.get_cpu_frequency()
         if frequency is None:
             raise RuntimeError(
-                "Rooted Android mode could not read CPU-frequency telemetry. "
+                "Android sysfs mode could not read CPU-frequency telemetry. "
                 "Try --telemetry basic or --telemetry auto."
             )
         return TerrainSignal(
@@ -309,16 +309,36 @@ class AndroidRootTelemetry(TelemetryProvider):
         }
 
     def get_capabilities(self) -> dict[str, bool]:
+        battery_path = "/sys/class/power_supply/battery"
+        gpu_path = "/sys/class/kgsl/kgsl-3d0"
+        battery_files = (
+            os.path.join(battery_path, "temp"),
+            os.path.join(battery_path, "current_now"),
+            os.path.join(battery_path, "health"),
+            os.path.join(battery_path, "status"),
+        )
+        gpu_files = (
+            os.path.join(gpu_path, "gpu_model"),
+            os.path.join(gpu_path, "clock_mhz"),
+            os.path.join(gpu_path, "gpu_busy_percentage"),
+            os.path.join(gpu_path, "temp"),
+        )
+        thermal_path = "/sys/class/thermal/thermal_zone0/temp"
+
         return {
             "terrain_cpu_frequency": self.is_supported(),
-            "battery": os.path.isdir(
-                "/sys/class/power_supply/battery"
+            "battery": any(
+                os.path.isfile(path) and os.access(path, os.R_OK)
+                for path in battery_files
             ),
             "cpu_frequency": self.is_supported(),
-            "gpu": os.path.isdir("/sys/class/kgsl/kgsl-3d0"),
-            "ram": os.path.isfile("/proc/meminfo"),
-            "thermal": os.path.isfile(
-                "/sys/class/thermal/thermal_zone0/temp"
+            "gpu": any(
+                os.path.isfile(path) and os.access(path, os.R_OK)
+                for path in gpu_files
             ),
+            "ram": os.path.isfile("/proc/meminfo")
+            and os.access("/proc/meminfo", os.R_OK),
+            "thermal": os.path.isfile(thermal_path)
+            and os.access(thermal_path, os.R_OK),
             "network": self._get_network_path() is not None,
         }
